@@ -47,6 +47,7 @@ ShellRoot {
     NotifPopups { }
     NotifCenter { id: notifCenter }
     Rotator { id: rotator }
+    CaffeineInhibitor { }
 
     function closeAll() { launcher.close(); power.close(); clip.close(); walls.close(); qs.close(); dash.close(); media.close(); notifCenter.close(); cheatsheet.close(); overview.close(); desktopMenu.close(); }
 
@@ -130,6 +131,12 @@ ShellRoot {
         target: "notifcenter"
         function toggle(): void { const v = notifCenter.shown; shellRoot.closeAll(); if (!v) notifCenter.open(); }
         function close(): void { notifCenter.close(); }
+    }
+    IpcHandler {
+        target: "caffeine"
+        function off(): void { Caffeine.on = false; }      // hypridle's lock command calls this
+        function toggle(): void { Caffeine.on = !Caffeine.on; }
+        function get(): bool { return Caffeine.on; }
     }
     IpcHandler {
         target: "bar"

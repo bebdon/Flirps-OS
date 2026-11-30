@@ -111,7 +111,6 @@ state() {
       --slurpfile dock "$DOCK" \
       --argjson idle_dim "$(idle_get dim)" --argjson idle_lock "$(idle_get lock)" \
       --argjson idle_dpms "$(idle_get dpms)" --argjson idle_suspend "$(idle_get suspend)" \
-      --argjson idle_running "$(pgrep -x hypridle >/dev/null && echo true || echo false)" \
       '{
         wallpaper: { current: $wall, scheme: $scheme, mode: $mode,
                      rotate: ($rotate == "on"), rotate_min: $rotate_min, rotate_order: $rotate_order, rotate_pool: $rotate_pool },
@@ -124,7 +123,7 @@ state() {
         dock: { mode: $dock[0].mode, size: $dock[0].size, position: $dock[0].position },
         notif: { x: $notif[0].x, y: $notif[0].y, timeout: $notif[0].timeout,
                  width: $notif[0].width, sound: $notif[0].sound, dnd: $dnd },
-        idle: { enabled: $idle_running, dim: $idle_dim, lock: $idle_lock, dpms: $idle_dpms, suspend: $idle_suspend }
+        idle: { dim: $idle_dim, lock: $idle_lock, dpms: $idle_dpms, suspend: $idle_suspend }
       }'
 }
 
@@ -197,7 +196,6 @@ set_notif() {
 set_idle() {
     local k="$1" v="$2"
     case "$k" in
-        enabled) if [ "$v" = true ]; then pgrep -x hypridle >/dev/null || setsid -f hypridle >/dev/null 2>&1; else pkill -x hypridle; fi; return ;;
         dim|lock|dpms|suspend)
             local tmp; tmp=$(mktemp)
             awk -v want="$k" -v val="$v" '
@@ -205,8 +203,9 @@ set_idle() {
                 /timeout *=/ && s == want { sub(/[0-9]+/, val); s="" }
                 { print }' "$IDLE" > "$tmp" && cat "$tmp" > "$IDLE"
             rm -f "$tmp" ;;
+        *) echo "unknown idle key $k" >&2; return 1 ;;
     esac
-    pgrep -x hypridle >/dev/null && restart hypridle hypridle
+    restart hypridle hypridle   # also brings it back if it had stopped: locking needs it
 }
 
 set_wallpaper() {

@@ -28,7 +28,7 @@ ShellRoot {
             { id: "bar", label: "Bar", icon: 0xF056E, keys: "top bar height position margin" },
             { id: "dock", label: "Dock", icon: 0xF003B, keys: "apps pinned autohide icon size" },
             { id: "notifications", label: "Notifications", icon: 0xF009A, keys: "popups dnd do not disturb sound timeout" },
-            { id: "idle", label: "Idle", icon: 0xF04B2, keys: "hypridle lock suspend dim timeout caffeine" },
+            { id: "idle", label: "Idle", icon: 0xF04B2, keys: "hypridle lock suspend dim timeout" },
             { id: "widgets", label: "Widgets & Tools", icon: 0xF0D6D, keys: "desktop clock weather notes calculator timer stopwatch" },
             { id: "about", label: "About " + Brand.name, icon: 0xF02FC, keys: "about version system info credits flirps" }
         ]

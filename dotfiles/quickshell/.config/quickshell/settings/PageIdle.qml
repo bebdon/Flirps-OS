@@ -3,12 +3,6 @@ import QtQuick.Layouts
 
 Page {
 
-    SectionTitle { text: "hypridle" }
-    OptionRow {
-        icon: 0xF04B2; title: "Idle actions"; description: "Turn off to keep the screen awake (caffeine)"
-        Toggle { checked: Backend.get("idle", "enabled", true); onToggled: v => Backend.set("idle", "enabled", v) }
-    }
-
     SectionTitle { text: "Timeouts (seconds)" }
     OptionRow {
         icon: 0xF00DE; title: "Dim screen"

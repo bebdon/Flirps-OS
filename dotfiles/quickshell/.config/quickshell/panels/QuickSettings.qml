@@ -158,8 +158,8 @@ BarPopup {
                 icon: 0xF0176
                 title: "Caffeine"
                 subtitle: on ? "Staying awake" : "Off"
-                on: !Backend.get("idle", "enabled", true)
-                onClicked: Backend.set("idle", "enabled", on)
+                on: Caffeine.on
+                onClicked: Caffeine.on = !Caffeine.on
             }
             QsTile {
                 Layout.fillWidth: true

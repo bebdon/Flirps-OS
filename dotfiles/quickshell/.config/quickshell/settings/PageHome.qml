@@ -55,12 +55,7 @@ Page {
             onClicked: Backend.set("notif", "dnd", !on)
         }
         QuickTile {
-            icon: 0xF0176; title: "Caffeine"
-            subtitle: on ? "Screen stays awake" : "Idle actions active"
-            on: !Backend.get("idle", "enabled", true)
-            onClicked: Backend.set("idle", "enabled", on)
-        }
-        QuickTile {
+            Layout.columnSpan: 2
             icon: 0xF049D; title: "Shuffle wallpaper"
             subtitle: "Pick a random one and recolour"
             onClicked: Backend.set("wallpaper", "random", "1")

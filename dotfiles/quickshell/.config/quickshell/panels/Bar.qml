@@ -38,10 +38,6 @@ Variants {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "qs-bar"
 
-        // caffeine: the old waybar idle_inhibitor
-        property bool caffeine: false
-        IdleInhibitor { window: bar; enabled: bar.caffeine }
-
         // ---------------- left ----------------
         Row {
             anchors.left: parent.left
@@ -61,10 +57,10 @@ Variants {
                 }
                 BarButton {
                     glyphWidth: 9
-                    text: String.fromCodePoint(bar.caffeine ? 0xF0176 : 0xF06CA)
-                    textColor: bar.caffeine ? Theme.primary : Theme.text
-                    tooltip: bar.caffeine ? "Caffeine on: screen stays awake" : "Caffeine off"
-                    onClicked: bar.caffeine = !bar.caffeine
+                    text: String.fromCodePoint(Caffeine.on ? 0xF0176 : 0xF06CA)
+                    textColor: Caffeine.on ? Theme.primary : Theme.text
+                    tooltip: Caffeine.on ? "Caffeine on: screen stays awake" : "Caffeine off"
+                    onClicked: Caffeine.on = !Caffeine.on
                 }
                 BarButton { glyphWidth: 9; text: String.fromCodePoint(0xF049D); tooltip: "Random wallpaper"; onClicked: bar.run(bar.home + "/.local/bin/wallpaper random") }
             }
