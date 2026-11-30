@@ -30,12 +30,28 @@ The VM is left at the login screen; log in as `flirps` to look around.
 | `-MemoryMB`, `-Cpus`, `-DiskGB` | VM size for a new VM (8192, 4, 40) |
 | `-Wallpapers a.jpg,b.jpg,...` | Wallpapers for the tour, one "look" screenshot each (file names in `wallpapers/`) |
 | `-Resolution 1920x1080` | Screen size for the screenshots, so they don't depend on the VMware window (default 1920x1080) |
+| `-AutoPassword` | Don't ask for a password: make a random one, kept in `test-password.txt` in the VM folder, and run the VM without a window |
 | `-NoScreenshots` | Install only |
 | `-ScreenshotsOnly` | Only redo the screenshots on the existing VM. It first copies your changed files under `dotfiles/` into the VM and refreshes the VM tweaks from `install.sh`, so config edits show up without a reinstall |
 
 Run it again any time: it reinstalls from scratch on the same VM, so every run tests a clean install.
 
 **If something fails:** an install error saves the full log to `install-failed.log` in the VM folder. If the desktop doesn't come up, the session's logs (Hyprland, Quickshell, journal) are saved to `diagnostics.txt` there.
+
+### Automatic checks
+
+Once the VM is installed with `-AutoPassword`, these run without anyone at the keyboard:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File toolsm-check.ps1 -Check caffeine
+```
+
+Each run goes back to the newest *Flirps installed* snapshot (anything changed in the VM since is lost), runs `tools/checks/<name>.sh` in the desktop and saves the results, screenshots and logs in the VM folder under `checks`. Add `-Sync` to copy in your changed files under `dotfiles/` first, without a reinstall.
+
+| Check | What it covers |
+|---|---|
+| `caffeine` | Idle actions, Caffeine and locking, about 8 minutes |
+| `settings` | Every settings page opens without errors |
 
 How it works: [`tools/vmware-test.ps1`](../tools/vmware-test.ps1) drives VMware's `vmrun`; [`tools/vm-guest-install.sh`](../tools/vm-guest-install.sh) runs inside the Arch live ISO; [`tools/vm-session.sh`](../tools/vm-session.sh) and [`tools/vm-diagnose.sh`](../tools/vm-diagnose.sh) run inside the desktop session. The live ISO's root account has no password, which is what lets the script in before Arch is installed.
 

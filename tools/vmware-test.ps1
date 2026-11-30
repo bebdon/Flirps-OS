@@ -14,6 +14,8 @@
 
     You are asked once for the VM user's password. It's used to log in to the VM's guest tools
     for the screenshots, and is passed to vmrun on its command line, so use a test-only password.
+    With -AutoPassword nobody is asked: a random password is made for each install and kept in
+    test-password.txt in the VM folder, readable only by your Windows account.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\vmware-test.ps1 -Timezone Europe/London -Keymap uk -Locale en_GB.UTF-8
@@ -35,6 +37,7 @@ param(
     [int]$DiskGB      = 40,
     [string[]]$Wallpapers = @('anime-e8865l.jpg', 'anime-flower-girl.png', 'anime-red-tactical.png', 'ddg_1774781658663966193.jpg', 'ddg_1774734326903598045.jpg', 'ddg_1785828995460261051.jpg'),  # one 'look' screenshot each; panels use the first
     [string]$Resolution = '1920x1080',     # screen size for the screenshot tour (one of the VM's modes)
+    [switch]$AutoPassword,                 # make a random VM password instead of asking (for tools\vm-check.ps1)
     [switch]$NoScreenshots,
     [switch]$ScreenshotsOnly
 )
@@ -77,11 +80,27 @@ function Set-VmxOption([string]$Key, [string]$Value) {
     if ($null -ne $Value) { $lines += "$Key = `"$Value`"" }
     [IO.File]::WriteAllLines($Vmx, [string[]]$lines)
 }
+# Start the VM: with a window normally, without one for -AutoPassword runs, where nobody is there
+# to answer VMware's pop-ups. Not through Vm: the window would inherit this script's output pipe,
+# and reading vmrun's output would then wait until that window is closed.
+function Start-Vm {
+    $mode = if ($AutoPassword) { 'nogui' } else { 'gui' }
+    $p = Start-Process -FilePath $vmrun -ArgumentList "-T ws start `"$Vmx`" $mode" -WindowStyle Hidden -PassThru
+    $null = $p.Handle      # keeps the exit code readable
+    # With a window, VMware may be waiting for you to answer a pop-up, so take as long as that needs
+    if (-not $AutoPassword) { $p.WaitForExit() }
+    elseif (-not $p.WaitForExit(120000)) { throw 'vmrun start did not finish within 2 minutes.' }
+    if ($p.ExitCode -ne 0) { throw "vmrun start failed (exit code $($p.ExitCode))." }
+}
 function Test-Running { @(& $vmrun list) -contains $Vmx }
-function Wait-Tools([int]$Seconds = 300) {
+# Without a window, VMware keeps reporting the tools as "installed" rather than "running", so
+# there the test is whether a command really runs in the guest.
+function Wait-Tools([string[]]$Auth, [int]$Seconds = 300) {
     $end = (Get-Date).AddSeconds($Seconds)
     while ((Get-Date) -lt $end) {
-        if ((& $vmrun -T ws checkToolsState $Vmx) -eq 'running') { Start-Sleep 3; return }
+        if ($AutoPassword) { $up = Vm @('runProgramInGuest', $Vmx, '/usr/bin/true') $Auth -NoThrow }
+        else { $up = (& $vmrun -T ws checkToolsState $Vmx) -eq 'running' }
+        if ($up) { Start-Sleep 3; return }
         Start-Sleep 3
     }
     throw "VMware guest tools didn't start in the VM within $Seconds s."
@@ -103,7 +122,30 @@ function Read-Password {
     }
 }
 
-$Password = Read-Password
+function New-Password {
+    $bytes = New-Object byte[] 24
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    return (-join ($bytes | ForEach-Object { $_.ToString('x2') }))
+}
+
+$PasswordFile = Join-Path $VmDir 'test-password.txt'
+if ($AutoPassword -and $ScreenshotsOnly) {
+    if (-not (Test-Path $PasswordFile)) { throw "No $PasswordFile. Install with -AutoPassword first." }
+    $Password = [IO.File]::ReadAllText($PasswordFile).Trim()
+} elseif ($AutoPassword) {
+    $Password = New-Password
+    New-Item -ItemType Directory -Force $VmDir | Out-Null
+    # Lock the file down while it's empty, then fill it in
+    [IO.File]::WriteAllText($PasswordFile, '')
+    & icacls.exe $PasswordFile /inheritance:r /grant:r "${env:USERDOMAIN}\${env:USERNAME}:F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Couldn't restrict access to $PasswordFile." }
+    [IO.File]::WriteAllText($PasswordFile, $Password)
+} else {
+    $Password = Read-Password
+    # A reinstall changes the password, so a saved one would no longer match
+    if (-not $ScreenshotsOnly) { Remove-Item $PasswordFile -ErrorAction SilentlyContinue }
+}
 $script:UserAuth = @('-gu', $User, '-gp', $Password)
 
 if (-not $ScreenshotsOnly) {
@@ -155,8 +197,8 @@ if (-not $ScreenshotsOnly) {
     Set-VmxOption 'bios.bootOrder' 'cdrom,hdd'
 
     Say 'Booting the Arch live ISO'
-    Vm @('start', $Vmx, 'gui')
-    Wait-Tools
+    Start-Vm
+    Wait-Tools $LiveAuth
 
     # --- This checkout, uncommitted changes included, as a git bundle ---------
     Say 'Packing this checkout'
@@ -229,15 +271,15 @@ if (-not $ScreenshotsOnly) {
     $snap = "Flirps installed ($Label, $(Get-Date -Format "yyyy-MM-dd HH.mm"))"
     Vm @('snapshot', $Vmx, $snap)
     Write-Host "Snapshot: $snap"
-    Vm @('start', $Vmx, 'gui')
+    Start-Vm
 }
-elseif (-not (Test-Running)) { Vm @('start', $Vmx, 'gui') }
+elseif (-not (Test-Running)) { Start-Vm }
 
 # --- Screenshots ----------------------------------------------------------------
 if (-not $NoScreenshots) {
     Say "Taking screenshots into $Shots"
     New-Item -ItemType Directory -Force $Shots | Out-Null
-    Wait-Tools
+    Wait-Tools $script:UserAuth
     Start-Sleep 15   # let the login screen settle
 
     function Shot([string]$File) {
